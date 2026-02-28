@@ -3,8 +3,6 @@
 import { useState } from "react"
 import {
   GraduationCap,
-  LayoutDashboard,
-  ShieldCheck,
   Workflow,
   PanelLeftClose,
   PanelLeft,
@@ -12,16 +10,20 @@ import {
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
-export type View = "student" | "admin" | "authority"
+import type { UserRole } from "@/lib/data"
+
+export type View = "student" | "security" | "academics" | "hostel" | "general"
 
 interface AppSidebarProps {
   currentView: View
   onViewChange: (view: View) => void
+  userRole?: UserRole
 }
 
-export function AppSidebar({ currentView, onViewChange }: AppSidebarProps) {
+export function AppSidebar({ currentView, onViewChange, userRole }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
 
+  // Students only see the student portal
   const navItems = [
     {
       id: "student" as const,
@@ -29,19 +31,12 @@ export function AppSidebar({ currentView, onViewChange }: AppSidebarProps) {
       icon: GraduationCap,
       description: "Submit & track requests",
     },
-    {
-      id: "admin" as const,
-      label: "Dept. Admin",
-      icon: LayoutDashboard,
-      description: "Review & route requests",
-    },
-    {
-      id: "authority" as const,
-      label: "Higher Authority",
-      icon: ShieldCheck,
-      description: "Final approvals",
-    },
   ]
+
+  // For students, only show student portal (sidebar is hidden for officials)
+  const visibleItems = userRole === "student"
+    ? navItems
+    : navItems
 
   return (
     <aside
@@ -73,9 +68,9 @@ export function AppSidebar({ currentView, onViewChange }: AppSidebarProps) {
           "mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground",
           collapsed && "sr-only"
         )}>
-          Roles
+          Navigation
         </span>
-        {navItems.map((item) => (
+        {visibleItems.map((item) => (
           <button
             key={item.id}
             onClick={() => onViewChange(item.id)}

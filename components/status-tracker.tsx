@@ -1,9 +1,9 @@
 "use client"
 
-import { CheckCircle2, Circle, XCircle, ArrowUpRight, ShieldCheck, ShieldX } from "lucide-react"
+import { CheckCircle2, Circle, XCircle, ArrowUpRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { RequestStatus } from "@/lib/data"
-import { STATUS_LABELS, DEPT_STATUS_FLOW, ESCALATION_STATUS_FLOW, isEscalatedPath } from "@/lib/data"
+import { STATUS_LABELS } from "@/lib/data"
 
 interface StatusTrackerProps {
   status: RequestStatus
@@ -13,53 +13,28 @@ interface StatusTrackerProps {
 interface StepInfo {
   key: RequestStatus
   label: string
-  state: "completed" | "current" | "upcoming" | "rejected" | "escalated" | "authority_rejected"
+  state: "completed" | "current" | "upcoming" | "rejected"
 }
 
+const FLOW: RequestStatus[] = ["submitted", "escalated", "solved"]
+
 function getStepsForStatus(status: RequestStatus): StepInfo[] {
-  const escalated = isEscalatedPath(status)
-  const flow = escalated ? ESCALATION_STATUS_FLOW : DEPT_STATUS_FLOW
+  if (status === "rejected") {
+    return [
+      { key: "submitted", label: STATUS_LABELS.submitted, state: "completed" },
+      { key: "rejected", label: STATUS_LABELS.rejected, state: "rejected" },
+    ]
+  }
 
-  // Index of the current status in its flow
-  const currentIndex = flow.indexOf(status)
-
-  // For rejected / authority_rejected, compute where they diverge
-  const isRejected = status === "rejected"
-  const isAuthorityRejected = status === "authority_rejected"
-
-  return flow.map((step, index) => {
-    const isLast = index === flow.length - 1
-
-    // Handle department-level rejection (replaces last step of dept flow)
-    if (isRejected) {
-      if (index < 2) return { key: step, label: STATUS_LABELS[step], state: "completed" }
-      if (index === 2) return { key: step, label: STATUS_LABELS[step], state: "completed" }
-      // Replace the final step with "Rejected"
-      if (isLast) return { key: "rejected", label: "Rejected", state: "rejected" }
-    }
-
-    // Handle authority-level rejection (replaces last step of escalation flow)
-    if (isAuthorityRejected) {
-      if (index < flow.indexOf("authority_review"))
-        return { key: step, label: STATUS_LABELS[step], state: "completed" }
-      if (step === "authority_review")
-        return { key: step, label: STATUS_LABELS[step], state: "completed" }
-      if (isLast)
-        return { key: "authority_rejected", label: "Authority Rejected", state: "authority_rejected" }
-    }
-
-    // Normal flow
-    if (currentIndex === -1) {
-      // Status not directly in flow, show all as upcoming
-      return { key: step, label: STATUS_LABELS[step], state: "upcoming" }
-    }
-
-    if (index < currentIndex) return { key: step, label: STATUS_LABELS[step], state: "completed" }
-    if (index === currentIndex) {
-      if (step === "escalated") return { key: step, label: STATUS_LABELS[step], state: "escalated" }
-      return { key: step, label: STATUS_LABELS[step], state: "current" }
-    }
-    return { key: step, label: STATUS_LABELS[step], state: "upcoming" }
+  const currentIndex = FLOW.indexOf(status)
+  return FLOW.map((step, index) => {
+    if (currentIndex === -1)
+      return { key: step, label: STATUS_LABELS[step], state: "upcoming" as const }
+    if (index < currentIndex)
+      return { key: step, label: STATUS_LABELS[step], state: "completed" as const }
+    if (index === currentIndex)
+      return { key: step, label: STATUS_LABELS[step], state: "current" as const }
+    return { key: step, label: STATUS_LABELS[step], state: "upcoming" as const }
   })
 }
 
@@ -69,12 +44,8 @@ function StepIcon({ state }: { state: StepInfo["state"] }) {
       return <CheckCircle2 className="h-3.5 w-3.5" />
     case "current":
       return <Circle className="h-3 w-3 fill-current" />
-    case "escalated":
-      return <ArrowUpRight className="h-3.5 w-3.5" />
     case "rejected":
       return <XCircle className="h-3.5 w-3.5" />
-    case "authority_rejected":
-      return <ShieldX className="h-3.5 w-3.5" />
     default:
       return <Circle className="h-3 w-3" />
   }
@@ -86,11 +57,7 @@ function stepCircleClass(state: StepInfo["state"]) {
       return "bg-success/20 text-success"
     case "current":
       return "bg-primary/20 text-primary ring-2 ring-primary/40"
-    case "escalated":
-      return "bg-warning/20 text-warning ring-2 ring-warning/40"
     case "rejected":
-      return "bg-destructive/20 text-destructive"
-    case "authority_rejected":
       return "bg-destructive/20 text-destructive"
     default:
       return "bg-muted text-muted-foreground"
@@ -102,10 +69,7 @@ function stepLabelClass(state: StepInfo["state"]) {
     case "completed":
     case "current":
       return "text-foreground font-medium"
-    case "escalated":
-      return "text-warning font-medium"
     case "rejected":
-    case "authority_rejected":
       return "text-destructive font-medium"
     default:
       return "text-muted-foreground"
@@ -114,7 +78,6 @@ function stepLabelClass(state: StepInfo["state"]) {
 
 function connectorClass(fromState: StepInfo["state"]) {
   if (fromState === "completed") return "bg-success"
-  if (fromState === "escalated") return "bg-warning"
   return "bg-border"
 }
 

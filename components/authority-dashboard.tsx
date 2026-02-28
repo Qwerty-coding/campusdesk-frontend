@@ -5,15 +5,16 @@ import {
   ShieldCheck,
   FileStack,
   Clock,
-  CheckCircle2,
   XCircle,
   User,
   Filter,
   Calendar,
-  Building2,
   MessageSquare,
-  Save,
+  Send,
   Flag,
+  Search,
+  ArrowLeft,
+  Inbox,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -36,31 +37,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-} from "@/components/ui/sheet"
-import { StatusTracker } from "@/components/status-tracker"
-import type { CampusRequest, RequestStatus } from "@/lib/data"
-import { STATUS_LABELS, isAuthorityActionable } from "@/lib/data"
+import type { CampusRequest, RequestStatus, DepartmentGroup } from "@/lib/data"
+import { STATUS_LABELS, isHigherOfficialActionable, DEPARTMENT_GROUPS } from "@/lib/data"
 
-type AuthorityFilter = "all" | "escalated" | "authority_review" | "final_approved" | "authority_rejected"
+type AuthorityFilter = "all" | "escalated" | "solved" | "rejected"
 
 function getStatusBadge(status: RequestStatus) {
   const styles: Record<RequestStatus, string> = {
-    submitted: "bg-muted/50 text-foreground border-border",
-    department_queue: "bg-chart-2/15 text-chart-2 border-chart-2/30",
-    in_review: "bg-chart-2/15 text-chart-2 border-chart-2/30",
-    approved: "bg-success/15 text-success border-success/30",
+    submitted: "bg-warning/15 text-warning border-warning/30",
+    escalated: "bg-chart-2/15 text-chart-2 border-chart-2/30",
+    solved: "bg-success/15 text-success border-success/30",
     rejected: "bg-destructive/15 text-destructive border-destructive/30",
-    escalated: "bg-warning/15 text-warning border-warning/30",
-    authority_review: "bg-warning/15 text-warning border-warning/30",
-    final_approved: "bg-success/15 text-success border-success/30",
-    authority_rejected: "bg-destructive/15 text-destructive border-destructive/30",
   }
 
   return (
@@ -77,6 +64,7 @@ function getDepartmentBadge(department: string) {
     Finance: "bg-chart-3/10 text-chart-3 border-chart-3/25",
     Examination: "bg-chart-4/10 text-chart-4 border-chart-4/25",
     Library: "bg-chart-5/10 text-chart-5 border-chart-5/25",
+    General: "bg-muted/50 text-foreground border-border",
   }
 
   return (
@@ -116,31 +104,30 @@ function formatDateTime(dateStr: string) {
 interface AuthorityDashboardProps {
   requests: CampusRequest[]
   onUpdateRequest: (updated: CampusRequest) => void
+  departmentGroup: DepartmentGroup
 }
 
-export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashboardProps) {
+export function AuthorityDashboard({ requests, onUpdateRequest, departmentGroup }: AuthorityDashboardProps) {
+  const groupConfig = DEPARTMENT_GROUPS[departmentGroup]
   const [statusFilter, setStatusFilter] = useState<AuthorityFilter>("all")
-  const [selectedRequest, setSelectedRequest] = useState<CampusRequest | null>(null)
-  const [detailOpen, setDetailOpen] = useState(false)
-  const [editRemarks, setEditRemarks] = useState("")
-  const [saved, setSaved] = useState(false)
+  const [exploringRequest, setExploringRequest] = useState<CampusRequest | null>(null)
+  const [remarkText, setRemarkText] = useState("")
+  const [sending, setSending] = useState(false)
 
-  // Only show escalated / authority-related requests
+  // Only show escalated / solved / rejected requests in this department group
   const authorityRequests = useMemo(
     () =>
       requests.filter(
         (r) =>
-          r.status === "escalated" ||
-          r.status === "authority_review" ||
-          r.status === "final_approved" ||
-          r.status === "authority_rejected"
+          groupConfig.departments.includes(r.department) &&
+          (r.status === "escalated" || r.status === "solved" || r.status === "rejected")
       ),
-    [requests]
+    [requests, groupConfig.departments]
   )
 
-  const pendingCount = authorityRequests.filter((r) => isAuthorityActionable(r.status)).length
+  const pendingCount = authorityRequests.filter((r) => isHigherOfficialActionable(r.status)).length
   const completedCount = authorityRequests.filter(
-    (r) => r.status === "final_approved" || r.status === "authority_rejected"
+    (r) => r.status === "solved" || r.status === "rejected"
   ).length
 
   const filteredRequests = useMemo(() => {
@@ -154,49 +141,35 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
     )
   }, [authorityRequests, statusFilter])
 
-  const handleAction = (id: string, action: "final_approve" | "reject", e: React.MouseEvent) => {
+  const handleReject = (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
     const req = requests.find((r) => r.id === id)
     if (!req) return
-    const newStatus: RequestStatus = action === "final_approve" ? "final_approved" : "authority_rejected"
     onUpdateRequest({
       ...req,
-      status: newStatus,
+      status: "rejected",
       updatedAt: new Date().toISOString(),
     })
   }
 
-  const handleRowClick = (request: CampusRequest) => {
-    setSelectedRequest(request)
-    setEditRemarks(request.authorityRemarks)
-    setDetailOpen(true)
-    setSaved(false)
+  const handleExplore = (request: CampusRequest) => {
+    setExploringRequest(request)
+    setRemarkText("")
   }
 
-  const handleDetailSave = () => {
-    if (!selectedRequest) return
+  const handleSendRemarks = async () => {
+    if (!exploringRequest || !remarkText.trim()) return
+    setSending(true)
     const updated = {
-      ...selectedRequest,
-      authorityRemarks: editRemarks,
+      ...exploringRequest,
+      status: "solved" as const,
+      authorityRemarks: remarkText.trim(),
       updatedAt: new Date().toISOString(),
     }
     onUpdateRequest(updated)
-    setSelectedRequest(updated)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-  }
-
-  const handleDetailAction = (action: "final_approve" | "reject") => {
-    if (!selectedRequest) return
-    const newStatus: RequestStatus = action === "final_approve" ? "final_approved" : "authority_rejected"
-    const updated = {
-      ...selectedRequest,
-      status: newStatus,
-      authorityRemarks: editRemarks,
-      updatedAt: new Date().toISOString(),
-    }
-    onUpdateRequest(updated)
-    setSelectedRequest(updated)
+    setExploringRequest(null)
+    setRemarkText("")
+    setSending(false)
   }
 
   const stats = [
@@ -226,8 +199,118 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
     },
   ]
 
-  const detailActionable = selectedRequest ? isAuthorityActionable(selectedRequest.status) : false
+  // ── Explore View (full statement + remark box) ──────────────────
+  if (exploringRequest) {
+    return (
+      <div className="flex flex-col gap-6">
+        <button
+          onClick={() => setExploringRequest(null)}
+          className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Escalated Requests
+        </button>
 
+        <div className="flex items-center gap-3 mb-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15">
+            <Search className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Authority Review &mdash; {exploringRequest.requestId}
+            </h1>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge variant="outline" className={getDepartmentColor(exploringRequest.department)}>
+                {exploringRequest.department}
+              </Badge>
+              {getStatusBadge(exploringRequest.status)}
+            </div>
+          </div>
+        </div>
+
+        <Card className="border-border/60">
+          <CardContent className="pt-6">
+            <div className="flex flex-col gap-6">
+              {/* Student Info */}
+              <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-foreground">
+                    {exploringRequest.studentName}
+                  </span>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {exploringRequest.studentEmail}
+                  </span>
+                </div>
+                <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Calendar className="h-3 w-3" />
+                  {formatDateTime(exploringRequest.createdAt)}
+                </div>
+              </div>
+
+              {/* Full Issue Text */}
+              <div>
+                <Label className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <MessageSquare className="h-3 w-3" />
+                  Full Issue Statement
+                </Label>
+                <div className="rounded-lg border border-border/60 bg-background p-4">
+                  <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                    {exploringRequest.requestText}
+                  </p>
+                </div>
+              </div>
+
+              <Separator className="bg-border/40" />
+
+              {/* Remark Box */}
+              {isHigherOfficialActionable(exploringRequest.status) ? (
+                <div className="flex flex-col gap-3">
+                  <Label htmlFor="authority-remarks" className="text-xs text-muted-foreground">
+                    Your Remarks
+                  </Label>
+                  <Textarea
+                    id="authority-remarks"
+                    placeholder="Type your remarks. This will be sent back to the student and marks the issue as solved..."
+                    value={remarkText}
+                    onChange={(e) => setRemarkText(e.target.value)}
+                    className="min-h-28 resize-none bg-background"
+                  />
+                  <div className="flex justify-end">
+                    <Button
+                      onClick={handleSendRemarks}
+                      disabled={!remarkText.trim() || sending}
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+                    >
+                      <Send className="h-4 w-4" />
+                      Send Remarks & Mark Solved
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-2">Remarks</Label>
+                  <div className="rounded-lg border border-dashed border-border/60 bg-muted/30 p-4 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      {exploringRequest.status === "solved"
+                        ? `Resolved. Remarks: "${exploringRequest.authorityRemarks || exploringRequest.adminRemarks || "N/A"}"`
+                        : exploringRequest.status === "rejected"
+                          ? "This request has been rejected."
+                          : "No action available."}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Main Dashboard View ────────────────────────────────────────
   return (
     <div className="flex flex-col gap-8">
       {/* Header */}
@@ -238,10 +321,10 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Higher Authority
+              Higher Authority &mdash; {groupConfig.label}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Review escalated requests and provide final decisions.
+              Review escalated requests for {groupConfig.label.toLowerCase()} and provide final decisions.
             </p>
           </div>
         </div>
@@ -269,7 +352,7 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
         ))}
       </div>
 
-      {/* Forwarded Requests Table */}
+      {/* Escalated Requests Table */}
       <Card className="border-border/60">
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -292,41 +375,38 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
                   <SelectItem value="escalated">Escalated</SelectItem>
-                  <SelectItem value="authority_review">Under Review</SelectItem>
-                  <SelectItem value="final_approved">Final Approved</SelectItem>
-                  <SelectItem value="authority_rejected">Rejected</SelectItem>
+                  <SelectItem value="solved">Solved</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent border-border/60">
-                <TableHead className="text-muted-foreground">Student</TableHead>
-                <TableHead className="text-muted-foreground">Request Summary</TableHead>
-                <TableHead className="text-muted-foreground hidden md:table-cell">Department</TableHead>
-                <TableHead className="text-muted-foreground">Status</TableHead>
-                <TableHead className="text-right text-muted-foreground">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredRequests.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
-                    No escalated requests at this time.
-                  </TableCell>
+          {filteredRequests.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <Inbox className="h-10 w-10 text-muted-foreground/40 mb-3" />
+              <p className="text-sm text-muted-foreground">No escalated requests at this time.</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent border-border/60">
+                  <TableHead className="text-muted-foreground">Student</TableHead>
+                  <TableHead className="text-muted-foreground">Request Summary</TableHead>
+                  <TableHead className="text-muted-foreground hidden md:table-cell">Department</TableHead>
+                  <TableHead className="text-muted-foreground">Status</TableHead>
+                  <TableHead className="text-right text-muted-foreground">Actions</TableHead>
                 </TableRow>
-              ) : (
-                filteredRequests.map((request) => {
-                  const actionable = isAuthorityActionable(request.status)
+              </TableHeader>
+              <TableBody>
+                {filteredRequests.map((request) => {
+                  const actionable = isHigherOfficialActionable(request.status)
 
                   return (
                     <TableRow
                       key={request.id}
-                      className="border-border/40 cursor-pointer hover:bg-secondary/40 transition-colors"
-                      onClick={() => handleRowClick(request)}
+                      className="border-border/40 hover:bg-secondary/40 transition-colors"
                     >
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -338,7 +418,7 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
                               {request.studentName}
                             </span>
                             <span className="text-xs font-mono text-muted-foreground">
-                              {request.studentId}
+                              {request.studentEmail}
                             </span>
                           </div>
                         </div>
@@ -356,175 +436,36 @@ export function AuthorityDashboard({ requests, onUpdateRequest }: AuthorityDashb
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 text-xs border-success/30 text-success hover:bg-success/10 hover:text-success"
-                              onClick={(e) => handleAction(request.id, "final_approve", e)}
+                              className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                              onClick={() => handleExplore(request)}
                             >
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span className="hidden lg:inline">Approve</span>
+                              <Search className="h-3 w-3" />
+                              <span className="hidden lg:inline">Explore</span>
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              onClick={(e) => handleAction(request.id, "reject", e)}
+                              onClick={(e) => handleReject(request.id, e)}
                             >
                               <XCircle className="h-3 w-3" />
                               <span className="hidden lg:inline">Reject</span>
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Done</span>
+                          <span className="text-xs text-muted-foreground">
+                            {request.status === "solved" ? "Resolved" : "Done"}
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>
                   )
-                })
-              )}
-            </TableBody>
-          </Table>
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
-
-      {/* Detail Panel */}
-      <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
-        <SheetContent
-          side="right"
-          className="w-full sm:max-w-lg bg-card border-border overflow-y-auto p-0"
-        >
-          {selectedRequest && (
-            <>
-              <SheetHeader className="px-6 pt-6 pb-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {selectedRequest.id}
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className={getDepartmentColor(selectedRequest.department)}
-                  >
-                    {selectedRequest.department}
-                  </Badge>
-                </div>
-                <SheetTitle className="text-lg text-foreground">
-                  {selectedRequest.summary}
-                </SheetTitle>
-                <SheetDescription className="sr-only">
-                  Authority review for request {selectedRequest.id}
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="flex flex-col gap-6 px-6 py-6">
-                {/* Student Info */}
-                <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-sm font-medium text-foreground">
-                      {selectedRequest.studentName}
-                    </span>
-                    <span className="text-xs font-mono text-muted-foreground">
-                      {selectedRequest.studentId}
-                    </span>
-                  </div>
-                  <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Calendar className="h-3 w-3" />
-                    {formatDateTime(selectedRequest.createdAt)}
-                  </div>
-                </div>
-
-                {/* Status Tracker */}
-                <div>
-                  <Label className="text-xs text-muted-foreground mb-2">Current Progress</Label>
-                  <div className="flex justify-center rounded-lg border border-border/60 bg-background p-4">
-                    <StatusTracker status={selectedRequest.status} />
-                  </div>
-                </div>
-
-                {/* Full Request */}
-                <div>
-                  <Label className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
-                    <MessageSquare className="h-3 w-3" />
-                    Full Request
-                  </Label>
-                  <div className="rounded-lg border border-border/60 bg-background p-4">
-                    <p className="text-sm text-foreground leading-relaxed">
-                      {selectedRequest.requestText}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Admin Remarks (read-only for authority) */}
-                {selectedRequest.adminRemarks && (
-                  <div>
-                    <Label className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Building2 className="h-3 w-3" />
-                      Department Admin Remarks
-                    </Label>
-                    <div className="rounded-lg border border-border/60 bg-background p-4">
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {selectedRequest.adminRemarks}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                <Separator className="bg-border/40" />
-
-                {/* Authority Remarks */}
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="auth-remarks" className="text-xs text-muted-foreground">
-                    Authority Remarks
-                  </Label>
-                  <Textarea
-                    id="auth-remarks"
-                    placeholder="Add your review notes or decision reasoning..."
-                    value={editRemarks}
-                    onChange={(e) => setEditRemarks(e.target.value)}
-                    className="min-h-24 resize-none bg-background"
-                  />
-                </div>
-
-                {/* Decision Actions */}
-                {detailActionable && (
-                  <div className="flex flex-col gap-2">
-                    <Label className="text-xs text-muted-foreground">Authority Decision</Label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button
-                        variant="outline"
-                        className="border-success/30 text-success hover:bg-success/10 hover:text-success"
-                        onClick={() => handleDetailAction("final_approve")}
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Final Approve
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => handleDetailAction("reject")}
-                      >
-                        <XCircle className="h-4 w-4" />
-                        Reject
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <SheetFooter className="border-t border-border/60 px-6 py-4">
-                <Button
-                  onClick={handleDetailSave}
-                  disabled={editRemarks === selectedRequest.authorityRemarks && !saved}
-                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <Save className="h-4 w-4" />
-                  {saved ? "Saved!" : "Save Remarks"}
-                </Button>
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
     </div>
   )
 }

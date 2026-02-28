@@ -2,8 +2,6 @@
 
 import {
   GraduationCap,
-  LayoutDashboard,
-  ShieldCheck,
   Workflow,
   Menu,
 } from "lucide-react"
@@ -17,10 +15,12 @@ import {
 } from "@/components/ui/sheet"
 import { useState } from "react"
 import type { View } from "@/components/app-sidebar"
+import type { UserRole } from "@/lib/data"
 
 interface MobileNavProps {
   currentView: View
   onViewChange: (view: View) => void
+  userRole?: UserRole
 }
 
 export function MobileNav({ currentView, onViewChange }: MobileNavProps) {
@@ -32,18 +32,6 @@ export function MobileNav({ currentView, onViewChange }: MobileNavProps) {
       label: "Student Portal",
       icon: GraduationCap,
       description: "Submit & track requests",
-    },
-    {
-      id: "admin" as const,
-      label: "Dept. Admin",
-      icon: LayoutDashboard,
-      description: "Review & route requests",
-    },
-    {
-      id: "authority" as const,
-      label: "Higher Authority",
-      icon: ShieldCheck,
-      description: "Final approvals",
     },
   ]
 
@@ -75,7 +63,7 @@ export function MobileNav({ currentView, onViewChange }: MobileNavProps) {
           </div>
           <nav className="flex flex-col gap-1 p-3">
             <span className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Roles
+              Navigation
             </span>
             {navItems.map((item) => (
               <button

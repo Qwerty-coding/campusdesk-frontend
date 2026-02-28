@@ -26,13 +26,7 @@
       "@/*": [
         "./*"
       ]
-    },
-    // restrict ambient type libraries to avoid unexpected "node" errors
-    "types": [
-      "next",
-      "react",
-      "react-dom"
-    ]
+    }
   },
   "include": [
     "next-env.d.ts",

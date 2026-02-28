@@ -1,29 +1,37 @@
 export type RequestStatus =
   | "submitted"
-  | "department_queue"
-  | "in_review"
-  | "approved"
-  | "rejected"
   | "escalated"
-  | "authority_review"
-  | "final_approved"
-  | "authority_rejected"
+  | "solved"
+  | "rejected"
 
-export type Department = "Academic" | "Hostel" | "Finance" | "Examination" | "Library"
+export type Department =
+  | "Academic"
+  | "Hostel"
+  | "Finance"
+  | "Examination"
+  | "Library"
+  | "IT Services"
+  | "Security"
+  | "Health Services"
+  | "Sports"
+  | "Placement Cell"
+  | "Administration"
+  | "General"
 
 export interface Notification {
   id: string
   requestId: string
   message: string
-  type: "approved" | "rejected" | "info"
+  type: "solved" | "rejected" | "info"
   read: boolean
   createdAt: string
 }
 
 export interface CampusRequest {
   id: string
+  requestId: string
   studentName: string
-  studentId: string
+  studentEmail: string
   requestText: string
   summary: string
   department: Department
@@ -33,216 +41,115 @@ export interface CampusRequest {
   authorityRemarks: string
   createdAt: string
   updatedAt: string
+  userId: string
 }
 
 export const STATUS_LABELS: Record<RequestStatus, string> = {
-  submitted: "Submitted",
-  department_queue: "Dept. Queue",
-  in_review: "In Review",
-  approved: "Approved",
-  rejected: "Rejected",
+  submitted: "Pending",
   escalated: "Escalated",
-  authority_review: "Authority Review",
-  final_approved: "Final Approved",
-  authority_rejected: "Authority Rejected",
+  solved: "Solved",
+  rejected: "Rejected",
 }
 
-// Normal (non-escalated) flow for the department admin
-export const DEPT_STATUS_FLOW: RequestStatus[] = [
-  "submitted",
-  "department_queue",
-  "in_review",
-  "approved",
-]
-
-// Escalation flow that continues through higher authority
-export const ESCALATION_STATUS_FLOW: RequestStatus[] = [
-  "submitted",
-  "department_queue",
-  "in_review",
-  "escalated",
-  "authority_review",
-  "final_approved",
-]
-
-export const DUMMY_REQUESTS: CampusRequest[] = [
-  {
-    id: "REQ-001",
-    studentName: "Aarav Sharma",
-    studentId: "CS2024001",
-    requestText: "I need a bonafide certificate for a bank loan application.",
-    summary: "Bonafide certificate for bank loan",
-    department: "Academic",
-    status: "approved",
-    remarks: "",
-    adminRemarks: "Verified student enrollment. Certificate issued.",
-    authorityRemarks: "",
-    createdAt: "2026-02-20T09:30:00Z",
-    updatedAt: "2026-02-22T14:00:00Z",
-  },
-  {
-    id: "REQ-002",
-    studentName: "Priya Patel",
-    studentId: "EC2024015",
-    requestText: "My hostel room AC is not working since last week. Please get it repaired.",
-    summary: "Hostel AC repair request",
-    department: "Hostel",
-    status: "department_queue",
-    remarks: "",
-    adminRemarks: "",
-    authorityRemarks: "",
-    createdAt: "2026-02-24T11:00:00Z",
-    updatedAt: "2026-02-24T11:30:00Z",
-  },
-  {
-    id: "REQ-003",
-    studentName: "Rohan Mehta",
-    studentId: "ME2024042",
-    requestText: "I want to apply for the tuition fee installment plan for this semester.",
-    summary: "Fee installment plan application",
-    department: "Finance",
-    status: "in_review",
-    remarks: "",
-    adminRemarks: "Checking fee payment history.",
-    authorityRemarks: "",
-    createdAt: "2026-02-23T08:15:00Z",
-    updatedAt: "2026-02-25T10:00:00Z",
-  },
-  {
-    id: "REQ-004",
-    studentName: "Sneha Reddy",
-    studentId: "CS2024078",
-    requestText: "I need my previous semester mark sheet re-issued. The original was damaged.",
-    summary: "Mark sheet re-issue",
-    department: "Examination",
-    status: "submitted",
-    remarks: "",
-    adminRemarks: "",
-    authorityRemarks: "",
-    createdAt: "2026-02-26T14:45:00Z",
-    updatedAt: "2026-02-26T14:45:00Z",
-  },
-  {
-    id: "REQ-005",
-    studentName: "Vikram Singh",
-    studentId: "EE2024033",
-    requestText: "Request to extend my library book return deadline by two weeks due to exams.",
-    summary: "Library book deadline extension",
-    department: "Library",
-    status: "final_approved",
-    remarks: "",
-    adminRemarks: "Forwarded to dean for policy exception.",
-    authorityRemarks: "Extension approved as a one-time exception.",
-    createdAt: "2026-02-19T16:00:00Z",
-    updatedAt: "2026-02-21T09:30:00Z",
-  },
-  {
-    id: "REQ-006",
-    studentName: "Ananya Gupta",
-    studentId: "CS2024089",
-    requestText: "I need a no-dues certificate for my final semester clearance process.",
-    summary: "No-dues certificate request",
-    department: "Finance",
-    status: "authority_review",
-    remarks: "",
-    adminRemarks: "Needs clearance from multiple departments. Escalated.",
-    authorityRemarks: "",
-    createdAt: "2026-02-22T10:00:00Z",
-    updatedAt: "2026-02-25T16:30:00Z",
-  },
-  {
-    id: "REQ-007",
-    studentName: "Karthik Nair",
-    studentId: "ME2024061",
-    requestText: "Request for hostel room change to ground floor due to leg injury.",
-    summary: "Hostel room change request",
-    department: "Hostel",
-    status: "escalated",
-    remarks: "",
-    adminRemarks: "Medical certificate verified. Needs warden approval.",
-    authorityRemarks: "",
-    createdAt: "2026-02-25T07:45:00Z",
-    updatedAt: "2026-02-26T11:00:00Z",
-  },
-  {
-    id: "REQ-008",
-    studentName: "Divya Krishnan",
-    studentId: "EC2024029",
-    requestText: "Requesting permission to access the digital library resources remotely.",
-    summary: "Remote library access request",
-    department: "Library",
-    status: "rejected",
-    remarks: "",
-    adminRemarks: "Remote access is restricted to faculty only.",
-    authorityRemarks: "",
-    createdAt: "2026-02-18T13:20:00Z",
-    updatedAt: "2026-02-20T08:00:00Z",
-  },
-  {
-    id: "REQ-009",
-    studentName: "Aarav Sharma",
-    studentId: "CS2024001",
-    requestText: "I need to apply for a semester leave due to a family medical emergency.",
-    summary: "Semester leave application",
-    department: "Academic",
-    status: "authority_review",
-    remarks: "",
-    adminRemarks: "Documents verified. Forwarded to Dean for approval.",
-    authorityRemarks: "",
-    createdAt: "2026-02-25T10:00:00Z",
-    updatedAt: "2026-02-27T09:00:00Z",
-  },
-  {
-    id: "REQ-010",
-    studentName: "Aarav Sharma",
-    studentId: "CS2024001",
-    requestText: "Request to waive the late fee for hostel payment. I had a bank issue.",
-    summary: "Late fee waiver request",
-    department: "Finance",
-    status: "rejected",
-    remarks: "",
-    adminRemarks: "Late fee waiver not applicable per policy.",
-    authorityRemarks: "",
-    createdAt: "2026-02-21T15:30:00Z",
-    updatedAt: "2026-02-23T11:00:00Z",
-  },
-]
-
-// Requests for the "current student" (Aarav Sharma)
-export const MY_REQUESTS = DUMMY_REQUESTS.filter(
-  (r) => r.studentId === "CS2024001"
-)
-
-// Check if a request has been escalated (past or present)
-export function isEscalatedPath(status: RequestStatus): boolean {
-  return (
-    status === "escalated" ||
-    status === "authority_review" ||
-    status === "final_approved" ||
-    status === "authority_rejected"
-  )
+/**
+ * For the student: map internal status to a simple display label.
+ */
+export function getStudentStatusLabel(status: RequestStatus): "Pending" | "Solved" | "Rejected" {
+  if (status === "solved") return "Solved"
+  if (status === "rejected") return "Rejected"
+  return "Pending" // submitted or escalated both show as "Pending" to the student
 }
 
-// Statuses that are terminal (no further dept admin action)
-export function isTerminalStatus(status: RequestStatus): boolean {
-  return (
-    status === "approved" ||
-    status === "rejected" ||
-    status === "final_approved" ||
-    status === "authority_rejected"
-  )
+// Check if a lower official can act on a request
+export function isLowerOfficialActionable(status: RequestStatus): boolean {
+  return status === "submitted"
 }
 
-// Statuses that are actionable by dept admin
-export function isDeptActionable(status: RequestStatus): boolean {
-  return (
-    status === "submitted" ||
-    status === "department_queue" ||
-    status === "in_review"
-  )
+// Check if a higher official can act on a request
+export function isHigherOfficialActionable(status: RequestStatus): boolean {
+  return status === "escalated"
 }
 
-// Statuses that are actionable by higher authority
-export function isAuthorityActionable(status: RequestStatus): boolean {
-  return status === "escalated" || status === "authority_review"
+// Department group types for dashboards
+export type DepartmentGroup = "security" | "academics" | "hostel" | "general"
+
+export interface DepartmentGroupConfig {
+  id: DepartmentGroup
+  label: string
+  description: string
+  departments: Department[]
+}
+
+export const DEPARTMENT_GROUPS: Record<DepartmentGroup, DepartmentGroupConfig> = {
+  security: {
+    id: "security",
+    label: "Security Office",
+    description: "Manage security, finance, and IT requests.",
+    departments: ["Finance", "Security", "IT Services"],
+  },
+  academics: {
+    id: "academics",
+    label: "School of Academics",
+    description: "Manage academic, examination, and library requests.",
+    departments: ["Academic", "Examination", "Library", "Placement Cell"],
+  },
+  hostel: {
+    id: "hostel",
+    label: "Hostel Affairs",
+    description: "Manage hostel, health, sports, and admin requests.",
+    departments: ["Hostel", "Health Services", "Sports", "Administration"],
+  },
+  general: {
+    id: "general",
+    label: "General Affairs",
+    description: "Manage general campus requests that do not belong to a specific department.",
+    departments: ["General"],
+  },
+}
+
+// ── Auth / User types ──────────────────────────────────────
+
+export type UserRole = "student" | "official"
+
+export interface AppUser {
+  role: UserRole
+  email: string
+  avatarUrl: string
+  displayName: string
+  supabaseId: string
+  /** Only set when role === "official" */
+  departmentGroup?: DepartmentGroup
+  /** Whether this official is the higher authority for their department group */
+  isAuthority: boolean
+}
+
+/**
+ * Map an official's department to the sidebar View they should land on.
+ * Students always land on "student".
+ */
+export function defaultViewForUser(user: AppUser): "student" | "security" | "academics" | "hostel" | "general" {
+  if (user.role === "student") return "student"
+  return user.departmentGroup ?? "general"
+}
+
+/**
+ * Convert a Supabase DB row to a CampusRequest.
+ */
+export function dbRowToRequest(row: Record<string, unknown>): CampusRequest {
+  return {
+    id: row.id as string,
+    requestId: row.request_id as string,
+    studentName: row.student_name as string,
+    studentEmail: row.student_email as string,
+    requestText: row.request_text as string,
+    summary: row.summary as string,
+    department: row.department as Department,
+    status: row.status as RequestStatus,
+    remarks: (row.remarks as string) || "",
+    adminRemarks: (row.admin_remarks as string) || "",
+    authorityRemarks: (row.authority_remarks as string) || "",
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+    userId: row.user_id as string,
+  }
 }
